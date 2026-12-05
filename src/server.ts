@@ -23,16 +23,24 @@ function readQuery(req: IncomingMessage): URLSearchParams {
 // GET /health -- this sidecar's index size and last-sync status, so a
 // caller can tell "up but still doing its first backfill" apart from
 // "down".
-function handleHealth(engine: Engine, syncState: SyncState, res: ServerResponse): void {
-  sendJson(res, 200, {
-    ok: true,
-    sourceCount: engine.index.sourceCount(),
-    syncing: syncState.running,
-    lastSyncAt: syncState.lastSyncAt,
-    lastError: syncState.lastError,
-    lastReconcileAt: syncState.lastReconcileAt,
-    lastReconcileDeleted: syncState.lastReconcileDeleted,
-  });
+async function handleHealth(
+  engine: Engine,
+  syncState: SyncState,
+  res: ServerResponse,
+): Promise<void> {
+  try {
+    sendJson(res, 200, {
+      ok: true,
+      sourceCount: await engine.index.sourceCount(),
+      syncing: syncState.running,
+      lastSyncAt: syncState.lastSyncAt,
+      lastError: syncState.lastError,
+      lastReconcileAt: syncState.lastReconcileAt,
+      lastReconcileDeleted: syncState.lastReconcileDeleted,
+    });
+  } catch (error) {
+    sendJson(res, 500, { error: error instanceof Error ? error.message : String(error) });
+  }
 }
 
 // GET /query?q=<text>&limit=<n> -- ranked matches. No source-selecting
@@ -77,7 +85,7 @@ export function createSemanticdServer(
   const server = createServer((req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
     if (req.method === "GET" && url.pathname === "/health") {
-      return handleHealth(engine, syncState, res);
+      return void handleHealth(engine, syncState, res);
     }
     if (req.method === "GET" && url.pathname === "/query") {
       return void handleQuery(engine, req, res);

@@ -1,7 +1,9 @@
 import type { EmbeddingProvider } from "@myceliumhq/embed";
 import {
   DEFAULT_SEMANTIC_INDEX_CONFIG,
+  openPostgresSemanticIndex,
   openSemanticIndex,
+  type PostgresSemanticIndex,
   type ReconcileSummary,
   type SemanticIndex,
   type SourceAdapter,
@@ -11,7 +13,7 @@ export type SyncSummary = { processed: number; skipped: number; failed: number }
 export type SyncLogger = { warn: (message: string) => void; info?: (message: string) => void };
 
 export type Engine = {
-  index: SemanticIndex;
+  index: SemanticIndex | PostgresSemanticIndex;
   sync: (logger?: SyncLogger) => Promise<SyncSummary>;
   // Deletion backstop -- diffs the adapter's full live id set against what's
   // stored and purges the difference. Resolves `{ supported: false, ... }`
@@ -28,12 +30,12 @@ export async function createEngine(
   adapter: SourceAdapter<string | number>,
   embeddingProvider: EmbeddingProvider,
   indexPath: string,
+  postgresUrl?: string,
 ): Promise<Engine> {
-  const opened = await openSemanticIndex({
-    embeddingProvider,
-    dbPath: indexPath,
-    ...DEFAULT_SEMANTIC_INDEX_CONFIG,
-  });
+  const config = { embeddingProvider, ...DEFAULT_SEMANTIC_INDEX_CONFIG };
+  const opened = postgresUrl
+    ? await openPostgresSemanticIndex({ ...config, connectionString: postgresUrl })
+    : await openSemanticIndex({ ...config, dbPath: indexPath });
   if (!opened.available) {
     throw new Error(`semanticd: index unavailable: ${opened.reason}`);
   }

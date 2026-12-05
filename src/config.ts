@@ -8,6 +8,7 @@ import type { EmbeddingProviderConfig } from "@myceliumhq/embed";
 export type SemanticdConfig = {
   port: number;
   indexPath: string;
+  postgresUrl?: string;
   syncIntervalMs: number;
   // Deletion-reconcile pass interval -- deliberately much coarser than
   // syncIntervalMs: unlike incremental sync (a bounded watermark page),
@@ -74,9 +75,13 @@ function loadEmbeddingConfig(): EmbeddingProviderConfig {
 // env-only config convention -- no config file parsing, so a fresh sidecar
 // (a container, a systemd unit) works with nothing but exported env vars.
 export function loadSemanticdConfig(): SemanticdConfig {
+  if (process.env.SEMANTICD_POSTGRES_URL === "") {
+    throw new Error("semanticd: SEMANTICD_POSTGRES_URL must not be empty");
+  }
   return {
     port: optionalPositiveInt("SEMANTICD_PORT", 4499),
     indexPath: process.env.SEMANTICD_INDEX_PATH ?? "./semanticd.db",
+    postgresUrl: process.env.SEMANTICD_POSTGRES_URL,
     syncIntervalMs: optionalPositiveInt("SEMANTICD_SYNC_INTERVAL_MS", 15 * 60_000),
     reconcileIntervalMs: optionalPositiveInt("SEMANTICD_RECONCILE_INTERVAL_MS", 6 * 60 * 60_000),
     embedding: loadEmbeddingConfig(),

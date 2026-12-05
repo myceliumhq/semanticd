@@ -4,6 +4,7 @@ import { loadSemanticdConfig } from "./config.js";
 const ENV_KEYS = [
   "SEMANTICD_PORT",
   "SEMANTICD_INDEX_PATH",
+  "SEMANTICD_POSTGRES_URL",
   "SEMANTICD_SYNC_INTERVAL_MS",
   "SEMANTICD_RECONCILE_INTERVAL_MS",
   "EMBEDDING_PROVIDER",
@@ -47,6 +48,14 @@ describe("loadSemanticdConfig", () => {
     // EMBEDDING_PROVIDER unset -> defaults to openai-compatible, which then
     // needs the rest of the embedding.* env vars.
     expect(() => loadSemanticdConfig()).toThrow(/EMBEDDING_BASE_URL/);
+  });
+
+  it("loads a PostgreSQL connection URL and rejects an empty one", () => {
+    process.env.EMBEDDING_PROVIDER = "local";
+    process.env.SEMANTICD_POSTGRES_URL = "postgresql://localhost/semanticd";
+    expect(loadSemanticdConfig().postgresUrl).toBe("postgresql://localhost/semanticd");
+    process.env.SEMANTICD_POSTGRES_URL = "";
+    expect(() => loadSemanticdConfig()).toThrow(/SEMANTICD_POSTGRES_URL/);
   });
 
   it("respects SEMANTICD_PORT/INDEX_PATH/SYNC_INTERVAL_MS/RECONCILE_INTERVAL_MS overrides", () => {

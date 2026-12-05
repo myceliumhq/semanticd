@@ -90,12 +90,23 @@ second, redundant embedding/index engine in-process.
 | --- | --- | --- |
 | `SEMANTICD_PORT` | no | Default `4499` |
 | `SEMANTICD_INDEX_PATH` | no | Default `./semanticd.db` |
+| `SEMANTICD_POSTGRES_URL` | no | PostgreSQL connection URL; when set, replaces the SQLite index. Use a dedicated database or schema per index. |
 | `SEMANTICD_SYNC_INTERVAL_MS` | no | Default `900000` (15 min) |
 | `EMBEDDING_PROVIDER` | no | `openai-compatible` (default) or `local` (zero-API-key CPU model) |
 | `EMBEDDING_BASE_URL` / `EMBEDDING_API_KEY` / `EMBEDDING_MODEL` / `EMBEDDING_DIMENSIONS` | for `openai-compatible` | Any OpenAI-compatible `/v1/embeddings` endpoint -- OpenAI, OpenRouter, Ollama, vLLM, LM Studio, ... |
 
 Graceful shutdown on `SIGTERM`/`SIGINT`: stops accepting new connections, lets in-flight requests
 finish, then closes the index file cleanly -- safe to redeploy in a container.
+
+PostgreSQL requires pgvector 0.5.0 or later and the `vector` extension enabled in the database
+(`CREATE EXTENSION vector`). Search uses an approximate HNSW index for up to 2,000 dimensions;
+larger vectors use an exact pgvector scan. Switching backends does not migrate the existing index;
+the new backend is populated by syncing. Changing the embedding or chunking identity clears the
+stored index and sync watermark, which will then be rebuilt from the source.
+
+When upgrading an existing PostgreSQL index from `@myceliumhq/index` 1.x, stop all older index
+processes before starting the new version. The migration converts embeddings to 32-bit precision
+and may lock the chunks table while it runs.
 
 ## Development
 
