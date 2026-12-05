@@ -40,7 +40,12 @@ export async function runSemanticd(
   const handleSignals = options.handleSignals ?? true;
 
   const embeddingProvider = createEmbeddingProvider(config.embedding);
-  const engine = await createEngine(adapter, embeddingProvider, config.indexPath);
+  const engine = await createEngine(
+    adapter,
+    embeddingProvider,
+    config.indexPath,
+    config.postgresUrl,
+  );
 
   const syncState: SyncState = { running: false };
   const runSync = async (): Promise<void> => {
@@ -111,7 +116,7 @@ export async function runSemanticd(
         `[semanticd] error closing server: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
-    engine.index.close();
+    await engine.index.close();
   };
 
   if (handleSignals) {
