@@ -78,6 +78,73 @@ second, redundant embedding/index engine in-process.
 
 ## HTTP API
 
+### Experimental add-only recovery
+
+An adapter implementing the toolkit prototype's stable `listAll(cursor)` and
+`getCurrent(id)` contract and `resolveQueryId(sourceId: string): TId` can opt in by passing `{ ...adapter, mode: "add-only" }`
+to `runSemanticd`. This requires the unpublished durable index prototype; the
+released index fails closed at startup. Existing adapters are not automatically
+upgraded. Add-only mode never schedules legacy sync or destructive reconciliation.
+`ADD_ONLY_RECOVERY_API === 1` is the runtime marker for this adapter contract;
+it does not assert that the installed index has the required APIs or that the
+deployment is secure. Callers must still explicitly select add-only mode.
+Each interval resumes or starts one bounded scan batch and drains one bounded
+retry batch. `POST /recover` requests an immediate pass, and `/health` includes
+`durable: { pending, recovery }`. A null recovery only means no scan is active;
+neither it nor an empty queue proves completeness. Later scans catch gaps caused
+by changes during enumeration. A nonempty queue explicitly means work remains.
+Requests during an active pass coalesce into one follow-up pass. `/health` also
+reports `lastSync` counts and `lastSyncAt` for the latest pass that returned a
+summary, including one with failed items. If a later pass throws (for example,
+when scanning fails), those fields remain from the previous completed pass and
+`lastError` reports the latest failure. They do not describe the complete history
+or queue contents. An accepted follow-up is finished during graceful shutdown;
+requests received after shutdown starts are rejected. A crash can still lose an
+in-memory request.
+If the index reports a feed error after draining work, `lastSync.feedError` and
+`lastError` expose it; a successful drain does not imply feed completeness.
+If scanning and draining both fail, `lastError` reports both; `lastSync` still
+refers to the previous pass that returned a summary.
+The current add-only drain uses no change feed, so this is defensive propagation,
+not an assertion that an add-only scan has exhausted its source.
+
+`resolveQueryId` must strictly validate a stored string ID, return the original
+typed ID (whose string form must match exactly), and throw for invalid IDs.
+`getCurrent` must return content and its corresponding hash from one current,
+authoritative source lookup, and throw for inaccessible items and lookup errors;
+absence is also suppressed, never treated as proof of deletion. Hashes must
+identify the exact indexed content version.
+
+Add-only `/query` checks each hit against the current source lookup and the
+stored content hash, and checks that its line span equals the returned snippet.
+An invalid ID, absent result, missing hash or mismatch suppresses that hit.
+An exception from a source or index hash lookup fails the entire request with
+503, including exceptions representing 404: the adapter API does not classify
+those separately. An adapter may return `undefined` for an unavailable item to
+suppress it, but must throw for transient failures; neither case deletes data.
+The line check also prevents an old snippet from being returned if a concurrent
+index update occurs between search and hash lookup. Add-only startup requires
+the index's `getSourceContentHash` and failure-aware `searchStrict` methods;
+search or embedding errors produce 503. Filtered results may be fewer than
+the requested limit. The check is not atomic with the source: content or access
+can change after lookup and before the response, and scores can reflect a racing
+index update. Strict point-in-time guarantees require source and index snapshot
+or version coordination. These checks use the configured source credential;
+they do **not** authenticate or authorize external callers. Restrict access to
+the sidecar and enforce caller-specific authorization separately. Do not expose
+the index file or lower-level index search to untrusted callers. This prototype
+does not remove stale data and is not a security or deletion policy. Do not mix with
+older writers, which bypass the prototype's locking. Source-side enumeration may
+itself be unbounded even though each index batch is bounded.
+`createEngine` exposes `Engine.index` for existing library callers: it is a
+**privileged raw handle**, not the checked query boundary, and its `search`,
+sync, and reconciliation methods can bypass add-only protections. Never hand
+it to untrusted code or expose its methods through an endpoint. The built-in
+HTTP server itself has no authentication and listens on all interfaces; isolate
+it and provide caller-specific authentication and authorization externally.
+Opening an index with a changed embedding or chunking identity can still rebuild
+it; add-only recovery is not a guarantee against that existing behavior.
+
 | Endpoint | What it does |
 | --- | --- |
 | `GET /health` | This sidecar's index size and last-sync status -- `{ ok, sourceCount, syncing, lastSyncAt, lastError }` |

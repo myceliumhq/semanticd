@@ -6,12 +6,15 @@ export type SemanticdHealth = {
   syncing: boolean;
   lastSyncAt?: string;
   lastError?: string;
+  lastSync?: { processed: number; skipped: number; failed: number; feedError?: string };
+  durable?: { pending: number; recovery: { phase: string; cursor: string | null } | null };
 };
 
 export type SemanticdClient = {
   query: (q: string, limit?: number) => Promise<SemanticMatch[]>;
   health: () => Promise<SemanticdHealth>;
   reindex: () => Promise<void>;
+  recover: () => Promise<void>;
 };
 
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
@@ -41,6 +44,9 @@ export function createSemanticdClient(baseUrl: string): SemanticdClient {
     health: () => requestJson<SemanticdHealth>(`${base}/health`),
     reindex: async () => {
       await requestJson<{ accepted: boolean }>(`${base}/reindex`, { method: "POST" });
+    },
+    recover: async () => {
+      await requestJson<{ accepted: boolean }>(`${base}/recover`, { method: "POST" });
     },
   };
 }
