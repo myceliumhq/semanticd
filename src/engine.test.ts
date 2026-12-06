@@ -117,7 +117,7 @@ it("rejects incompatible recovery adapters and indexes", async () => {
       {} as EmbeddingProvider,
       "index.db",
     ),
-  ).rejects.toThrow("durable index prototype");
+  ).rejects.toThrow("durable index");
   expect(close).toHaveBeenCalled();
   sqlite.mockResolvedValue({
     available: true,
@@ -143,7 +143,7 @@ it("rejects incompatible recovery adapters and indexes", async () => {
       {} as EmbeddingProvider,
       "index.db",
     ),
-  ).rejects.toThrow("durable index prototype");
+  ).rejects.toThrow("durable index");
   expect(close).toHaveBeenCalledTimes(2);
 });
 

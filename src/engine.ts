@@ -103,7 +103,7 @@ export async function createEngine<TId extends string | number>(
     ) {
       await opened.index.close();
       throw new Error(
-        "semanticd: add-only recovery requires a compatible adapter and durable index prototype",
+        "semanticd: add-only recovery requires a compatible adapter and durable index",
       );
     }
     const durable = index as typeof opened.index & DurableIndex<TId>;

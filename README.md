@@ -80,11 +80,11 @@ second, redundant embedding/index engine in-process.
 
 ### Experimental add-only recovery
 
-An adapter implementing the toolkit prototype's stable `listAll(cursor)` and
+An adapter implementing the toolkit's stable `listAll(cursor)` and
 `getCurrent(id)` contract and `resolveQueryId(sourceId: string): TId` can opt in by passing `{ ...adapter, mode: "add-only" }`
-to `runSemanticd`. This requires the unpublished durable index prototype; the
-released index fails closed at startup. Existing adapters are not automatically
-upgraded. Add-only mode never schedules legacy sync or destructive reconciliation.
+to `runSemanticd`. This requires `@myceliumhq/index` 3.0.0 or later; incompatible
+indexes fail closed at startup. Existing adapters are not automatically upgraded.
+Add-only mode never schedules legacy sync or destructive reconciliation.
 `ADD_ONLY_RECOVERY_API === 1` is the runtime marker for this adapter contract;
 it does not assert that the installed index has the required APIs or that the
 deployment is secure. Callers must still explicitly select add-only mode.
@@ -132,7 +132,7 @@ index update. Strict point-in-time guarantees require source and index snapshot
 or version coordination. These checks use the configured source credential;
 they do **not** authenticate or authorize external callers. Restrict access to
 the sidecar and enforce caller-specific authorization separately. Do not expose
-the index file or lower-level index search to untrusted callers. This prototype
+the index file or lower-level index search to untrusted callers. This mode
 does not remove stale data and is not a security or deletion policy. Do not mix with
 older writers, which bypass the prototype's locking. Source-side enumeration may
 itself be unbounded even though each index batch is bounded.
@@ -150,6 +150,7 @@ it; add-only recovery is not a guarantee against that existing behavior.
 | `GET /health` | This sidecar's index size and last-sync status -- `{ ok, sourceCount, syncing, lastSyncAt, lastError }` |
 | `GET /query?q=<text>&limit=<n>` | Ranked semantic matches -- `{ query, matches: [{ sourceId, snippet, score, startLine, endLine }] }` |
 | `POST /reindex` | Trigger an out-of-schedule sync pass (fire-and-forget, `202 Accepted`) |
+| `POST /recover` | Request an add-only recovery pass (fire-and-forget, `202 Accepted`; add-only adapters only) |
 
 ## Config
 

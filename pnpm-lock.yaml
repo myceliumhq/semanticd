@@ -15,8 +15,8 @@ importers:
         specifier: ^0.1.0
         version: 0.1.0(@types/node@26.6.6)(zod@4.6.7)
       '@myceliumhq/index':
-        specifier: ^2.0.0
-        version: 2.0.0(@types/node@26.6.6)(zod@4.6.7)
+        specifier: ^3.0.0
+        version: 3.0.0(@types/node@26.6.6)(zod@4.6.7)
     devDependencies:
       '@biomejs/biome':
         specifier: ^2.6.7
@@ -344,8 +344,8 @@ packages:
   '@myceliumhq/embed@1.0.0':
     resolution: {integrity: sha512-Qj6BeKbIYOOTc82fFKphOSNh7MgmrED2KyvtixEg7LENOpJaF9HDMInBgDtgpn0yWUlp7SxbdafPBGns34IciA==}
 
-  '@myceliumhq/index@2.0.0':
-    resolution: {integrity: sha512-kmhn2/51CkpcuN2bd/sMctIoAx71b254m0gQRLRHystCK/Js1bspnNKIa0cEJpGnneIR7b0VhhcwRdSk0+N0TQ==}
+  '@myceliumhq/index@3.0.0':
+    resolution: {integrity: sha512-Kr4jrocGkf8zUsUgcnINmtqHsqMaGqrABPoBQlhbtIAf/TO+ukttYkMjj7/YsY55Bkp0q0GmVYPcSi1iBR3+ZA==}
 
   '@octokit/auth-token@6.0.0':
     resolution: {integrity: sha512-P4YJBPdPSpWTQ1NU4XYdvHvXJJDxM6YwpS0FZHRgP7YFkdVxsWcpWGy/NVqlAA7PcPCnMacXlRm1y2PFZRWL/w==}
@@ -2511,7 +2511,7 @@ snapshots:
       - '@types/node'
       - zod
 
-  '@myceliumhq/index@2.0.0(@types/node@26.6.6)(zod@4.6.7)':
+  '@myceliumhq/index@3.0.0(@types/node@26.6.6)(zod@4.6.7)':
     dependencies:
       '@myceliumhq/embed': 1.0.0(@types/node@26.6.6)(zod@4.6.7)
       pg: 8.23.1
