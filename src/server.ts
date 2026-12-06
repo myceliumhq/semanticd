@@ -1,9 +1,10 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import type { Engine } from "./engine.js";
+import { type Engine, VerificationUnavailableError } from "./engine.js";
 
 export type SyncState = {
   lastSyncAt?: string;
   lastError?: string;
+  lastSync?: { processed: number; skipped: number; failed: number; feedError?: string };
   running: boolean;
   lastReconcileAt?: string;
   lastReconcileDeleted?: number;
@@ -35,8 +36,10 @@ async function handleHealth(
       syncing: syncState.running,
       lastSyncAt: syncState.lastSyncAt,
       lastError: syncState.lastError,
+      lastSync: syncState.lastSync,
       lastReconcileAt: syncState.lastReconcileAt,
       lastReconcileDeleted: syncState.lastReconcileDeleted,
+      durable: engine.durable ? await engine.durable.status() : undefined,
     });
   } catch (error) {
     sendJson(res, 500, { error: error instanceof Error ? error.message : String(error) });
@@ -59,10 +62,19 @@ async function handleQuery(
   const limit = limitRaw ? Math.min(Math.max(Number(limitRaw), 1), 100) : 10;
   if (Number.isNaN(limit)) return sendJson(res, 400, { error: "limit must be a number" });
 
+  if (engine.durable && !engine.durable.search)
+    return sendJson(res, 503, {
+      error: "add-only search unavailable: indexed content freshness cannot be verified",
+    });
+
   try {
-    const matches = await engine.index.search(q, limit);
+    const matches = engine.durable
+      ? await engine.durable.search!(q, limit)
+      : await engine.index.search(q, limit);
     sendJson(res, 200, { query: q, matches });
   } catch (error) {
+    if (error instanceof VerificationUnavailableError)
+      return sendJson(res, 503, { error: error.message });
     sendJson(res, 500, { error: error instanceof Error ? error.message : String(error) });
   }
 }
@@ -72,15 +84,18 @@ async function handleQuery(
 // SEMANTICD_SYNC_INTERVAL_MS tick. Fire-and-forget: a full backfill can
 // take a while, and the caller shouldn't block on it -- /health reports
 // when the pass completes.
-function handleReindex(runSync: () => Promise<void>, res: ServerResponse): void {
-  void runSync();
+function handleReindex(runSync: () => Promise<void> | undefined, res: ServerResponse): void {
+  if (!runSync()) {
+    sendJson(res, 503, { error: "semanticd is shutting down" });
+    return;
+  }
   sendJson(res, 202, { accepted: true });
 }
 
 export function createSemanticdServer(
   engine: Engine,
   syncState: SyncState,
-  runSync: () => Promise<void>,
+  runSync: () => Promise<void> | undefined,
 ): { listen: (port: number) => Promise<void>; close: () => Promise<void> } {
   const server = createServer((req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
@@ -91,6 +106,9 @@ export function createSemanticdServer(
       return void handleQuery(engine, req, res);
     }
     if (req.method === "POST" && url.pathname === "/reindex") {
+      return handleReindex(runSync, res);
+    }
+    if (req.method === "POST" && url.pathname === "/recover" && engine.durable) {
       return handleReindex(runSync, res);
     }
     sendJson(res, 404, { error: "not found" });
